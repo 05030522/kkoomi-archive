@@ -73,14 +73,21 @@ function readRecords(){
     for(const k of ['one','two','draw']) if(Number.isSafeInteger(legacy?.[m]?.[k])&&legacy[m][k]>=0) next[m][k]=legacy[m][k];
     if(Array.isArray(legacy?.[m]?.log)) next[m].log=legacy[m].log.filter(x=>x&&isResult(x.result)&&validTime(x.at));
   }
+  const linked=new Map();
   // Each completed match has its own key; tabs never replace one another's totals.
   for(let i=0;i<localStorage.length;i++){
     const key=localStorage.key(i);
     if(!key?.startsWith(matchPrefix))continue;
     const m=parse(localStorage.getItem(key));
     if(!m||!modeList.includes(m.mode)||!isResult(m.result)||!validTime(m.at))continue;
+    const linkedId=m.mode==='link'?key.slice(matchPrefix.length).match(/^link-([a-f0-9]{32})(?:-[12])?$/)?.[1]:null;
+    if(linkedId){
+      if(!linked.has(linkedId)||m.at<linked.get(linkedId).at)linked.set(linkedId,m);
+      continue;
+    }
     next[m.mode][m.result]++;next[m.mode].log.push(m);
   }
+  for(const m of linked.values()){next.link[m.result]++;next.link.log.push(m);}
   for(const m of modeList) next[m].log=next[m].log.sort((a,b)=>b.at-a.at).slice(0,5);
   return next;
 }
@@ -111,8 +118,20 @@ function updateRecords(){
     li.append(resultName(x.result,mode)+' · ',time);return li;
   }));
 }
+const sessionResults=new Map();
+function existingLinkResult(key){
+  if(sessionResults.has(key))return sessionResults.get(key);
+  if(canSave)try{
+    return ['', '-1', '-2'].map(suffix=>parse(localStorage.getItem(matchPrefix+key+suffix)))
+      .filter(m=>m?.mode==='link'&&isResult(m.result)&&validTime(m.at)).sort((a,b)=>a.at-b.at)[0]?.result;
+  }catch{}
+}
 function save(k,matchKey){
-  if(matchKey&&canSave)try{if(localStorage.getItem(matchPrefix+matchKey)){db=readRecords();updateRecords();return;}}catch{}
+  if(matchKey){
+    const prior=existingLinkResult(matchKey);
+    if(prior){$('status').textContent=resultName(prior,mode)+'!';return;}
+    sessionResults.set(matchKey,k);
+  }
   const match={mode,result:k,at:Date.now()};
   const a=db[mode]; a[k]++;a.log.unshift(match);a.log=a.log.slice(0,5);
   if(canSave) try{
@@ -145,7 +164,7 @@ function move(i){
   const win=winning(i,s);
   if(win.length||played===N*N){
     done=true;const k=win.length?(s===(mode==='online'?room.side:mode==='link'?pass.side:1)?'one':'two'):'draw';
-    win.forEach(j=>cells[j].classList.add('win'));$('status').textContent=resultName(k,mode)+'!';if(mode!=='link'||!pass.replay)save(k,mode==='link'?'link-'+pass.id+'-'+pass.side:undefined);
+    win.forEach(j=>cells[j].classList.add('win'));$('status').textContent=resultName(k,mode)+'!';if(mode!=='link'||!pass.replay)save(k,mode==='link'?'link-'+pass.id:undefined);
   }else turn=3-s;
   state();
 }
@@ -229,7 +248,7 @@ function loadPass(){
   if(done){
     const winner=winning(last,turn).length?turn:0;
     const result=!winner?'draw':winner===pass.side?'one':'two';
-    save(result,'link-'+pass.id+'-'+pass.side);
+    save(result,'link-'+pass.id);
     passInfo('경기 결과를 전적에 반영했어요.');
   }else passInfo('상대가 둔 수를 불러왔어요. 이제 한 수 놓아보세요.');
 }
