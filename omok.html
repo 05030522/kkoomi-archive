@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1718">
+<title>꾸미 오락실 · KKOOMI ARCHIVE</title>
+<style>
+:root{color-scheme:dark;--muted:#bbc9be;--gold:#f5d69b;--edge:#cfdfbd33}*{box-sizing:border-box}
+body{margin:0;min-height:100svh;font:16px system-ui,sans-serif;color:#f5f3e8;background:radial-gradient(ellipse at 50% -4%,#345249,#0b1718 65%);padding:0 16px 32px}
+header{max-width:940px;margin:auto;padding:22px 0}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}header a{font-size:.86rem}
+main{max-width:860px;margin:auto}.intro{text-align:center;margin:10px 0 24px}.stamp{font-size:.7rem;letter-spacing:.24em;color:var(--gold);font-weight:800}h1{font-size:clamp(2rem,6vw,3.35rem);margin:6px 0;letter-spacing:-.05em}h2{font-size:1.05rem;margin:0 0 10px}p{margin:5px 0;color:var(--muted);line-height:1.55}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
+.card{background:#142523;border:1px solid var(--edge);border-radius:23px;padding:16px;min-width:0;box-shadow:0 14px 30px #0003}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.switch{display:flex;gap:5px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer}.action{border:1px solid var(--edge);background:#233833;color:#f9f5e7;border-radius:999px;padding:8px 12px;font-size:.84rem;min-height:39px}.action[aria-pressed="true"]{background:#f1e9ce;color:#17302b;font-weight:750}.action:hover{filter:brightness(1.16)}:focus-visible{outline:2px solid #aeeaff;outline-offset:2px}
+#status{margin:10px 0;min-height:1.6em;color:#f5e7c9;font-weight:700}
+#board{--pad:3.333333%;width:100%;aspect-ratio:1;display:grid;grid-template-rows:repeat(15,1fr);position:relative;isolation:isolate;border-radius:12px;background:linear-gradient(145deg,#f1cf94,#bd8c52);overflow:hidden;touch-action:manipulation}
+#board::before{content:"";position:absolute;inset:var(--pad);background-image:linear-gradient(to right,#5c3b22 1px,transparent 1px),linear-gradient(to bottom,#5c3b22 1px,transparent 1px);background-size:calc(100% / 14) calc(100% / 14);border-right:1px solid #5c3b22;border-bottom:1px solid #5c3b22;pointer-events:none;z-index:-1}
+.boardrow{display:grid;grid-template-columns:repeat(15,1fr);min-height:0}
+.cell{min-width:0;min-height:0;position:relative;display:grid;place-items:center;background:none;border:0;padding:0;border-radius:8px}.cell:focus-visible{outline:2px solid #164d63;outline-offset:-2px}
+.cell.star::before{content:"";width:18%;aspect-ratio:1;border-radius:50%;background:#63401e;position:absolute}
+.cell:not([data-stone]):not([aria-disabled="true"]):hover::after{content:"";width:70%;aspect-ratio:1;background:#563b2d55;border-radius:50%}
+.cell[data-stone]::after{content:"";width:82%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 25%,#59605c,#161a1a 68%);box-shadow:0 2px 3px #42281188;z-index:1}
+.cell[data-stone="2"]::after{background:radial-gradient(circle at 35% 26%,#fff,#dfdace 74%)}.cell.last::before{content:"";width:22%;aspect-ratio:1;position:absolute;border-radius:50%;z-index:2;background:#f19458}
+.cell.win::after{outline:2px solid #aa381e;outline-offset:-2px}.hint{font-size:.78rem;margin-top:9px}.score{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;text-align:center}.score div{background:#0c1b1a;border-radius:12px;padding:8px 2px;font-size:.72rem;color:var(--muted)}.score strong{font-size:1.3rem;display:block;color:var(--gold)}ol{padding-left:22px;margin-bottom:0;font-size:.85rem;line-height:1.7}time{color:var(--muted);font-size:.75rem}.records-note{font-size:.77rem;margin:12px 0}.side{display:grid;gap:12px}
+@media(max-width:700px){.layout{grid-template-columns:1fr}.intro{margin-bottom:16px}.card{padding:12px}header{padding:16px 0}.side{grid-template-columns:1fr}}@media(min-width:490px) and (max-width:700px){.side{grid-template-columns:1fr 1fr}}
+</style>
+<header><a href="./#album">← KKOOMI ARCHIVE</a></header>
+<main>
+<section class="intro"><div class="stamp">✦ KKOOMI WINTER CLUB ✦</div><h1>꾸미 오락실</h1><p>따뜻한 겨울밤, 오목 한 판 어때요?</p></section>
+<div class="layout">
+<section class="card" aria-label="오목 게임">
+<div class="row"><div class="switch" role="group" aria-label="대전 방식">
+<button class="action mode" data-mode="solo" aria-pressed="true">혼자 두기</button><button class="action mode" data-mode="duo" aria-pressed="false">둘이 두기</button></div>
+<button class="action" id="restart">새 판</button></div>
+<p id="status" role="status" aria-live="polite">● 내 차례 (흑)</p>
+<div id="board" role="grid" aria-rowcount="15" aria-colcount="15" aria-label="15×15 오목판" aria-describedby="rule"></div>
+<p class="hint" id="rule">교차점을 눌러 돌을 놓아요. 흑부터 시작하고, 가로·세로·대각선으로 5개 이상 연결하면 이겨요. 금수는 없어요.</p>
+<noscript><p>오목을 두려면 JavaScript를 켜주세요.</p></noscript>
+</section>
+<div class="side"><section class="card"><h2 id="record-title">혼자 두기 전적</h2>
+<div class="score"><div><strong id="one">0</strong><span id="one-label">승</span></div><div><strong id="two">0</strong><span id="two-label">패</span></div><div><strong id="draw">0</strong>무승부</div></div>
+<p class="records-note" id="storage-note">전적은 이 브라우저에만 저장돼요. 둘이 두기는 같은 기기에서 번갈아 두는 방식이에요.</p></section>
+<section class="card"><h2>최근 5경기</h2><p id="empty">아직 끝난 경기가 없어요.</p><ol id="history"></ol></section></div>
+</div>
+</main>
+<script>
+(() => {
+'use strict';
+const N=15, K='kkoomi.omok.records.v1', lanes=[[1,0],[0,1],[1,1],[1,-1]];
+const $=id=>document.getElementById(id), board=$('board'), modes=[...document.querySelectorAll('.mode')];
+const blank=()=>({solo:{one:0,two:0,draw:0,log:[]},duo:{one:0,two:0,draw:0,log:[]}});
+let db=blank(), canSave=true;
+const note='전적을 저장할 수 없는 브라우저예요. 이 페이지를 닫으면 기록이 사라져요.';
+try {
+  const raw=localStorage.getItem(K);
+  if(raw) {
+    const saved=JSON.parse(raw);
+    for(const m of ['solo','duo']){
+      for(const k of ['one','two','draw']) if(Number.isSafeInteger(saved?.[m]?.[k])&&saved[m][k]>=0) db[m][k]=saved[m][k];
+      if(Array.isArray(saved?.[m]?.log)) db[m].log=saved[m].log.filter(x=>x&&['one','two','draw'].includes(x.result)&&Number.isFinite(x.at)&&!Number.isNaN(new Date(x.at).getTime())).slice(0,5);
+    }
+  }
+} catch(e){if(!(e instanceof SyntaxError)) canSave=false;}
+if(!canSave) $('storage-note').textContent=note;
+let squares=[], cells=[], mode='solo', turn=1, played=0, done=false, pending=0, last=-1, focusAt=112;
+const color=s=>s===1?'흑':'백';
+const inside=(r,c)=>r>=0&&c>=0&&r<N&&c<N;
+const resultName=(k,m)=>k==='draw'?'무승부':m==='solo'?(k==='one'?'내 승리':'컴퓨터 승리'):(k==='one'?'흑 승리':'백 승리');
+function run(i,s,dr,dc) {
+  const r=Math.floor(i/N),c=i%N, chain=[i];let ends=0;
+  for(const sign of [-1,1]){
+    let y=r+dr*sign,x=c+dc*sign;
+    while(inside(y,x)&&squares[y*N+x]===s){chain.push(y*N+x);y+=dr*sign;x+=dc*sign;}
+    if(inside(y,x)&&!squares[y*N+x])ends++;
+  }
+  return {chain,ends};
+}
+function winning(i,s){return [...new Set(lanes.flatMap(([dr,dc])=>{const line=run(i,s,dr,dc).chain;return line.length>=5?line:[]}))];}
+function updateRecords(){
+  const a=db[mode]; $('record-title').textContent=mode==='solo'?'혼자 두기 전적':'둘이 두기 전적';
+  $('one-label').textContent=mode==='solo'?'승':'흑 승';$('two-label').textContent=mode==='solo'?'패':'백 승';
+  for(const key of ['one','two','draw']) $(key).textContent=a[key];
+  $('empty').hidden=a.log.length>0;
+  $('history').replaceChildren(...a.log.map(x=>{
+    const li=document.createElement('li'), time=document.createElement('time');
+    time.dateTime=new Date(x.at).toISOString(); time.textContent=new Date(x.at).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'});
+    li.append(resultName(x.result,mode)+' · ',time);return li;
+  }));
+}
+function save(k){
+  const a=db[mode]; a[k]++;a.log.unshift({result:k,at:Date.now()});a.log=a.log.slice(0,5);
+  if(canSave) try{localStorage.setItem(K,JSON.stringify(db));}catch{canSave=false;$('storage-note').textContent=note;}
+  updateRecords();
+}
+function state(){
+  const bot=mode==='solo'&&turn===2;
+  if(!done) $('status').textContent=bot?'○ 컴퓨터가 생각 중…':(turn===1?'● ':'○ ')+(mode==='solo'?'내 차례 (흑)':color(turn)+' 차례');
+  cells.forEach((b,i)=>{b.setAttribute('aria-label',(Math.floor(i/N)+1)+'행 '+(i%N+1)+'열, '+(squares[i]?color(squares[i]):'빈 교차점'));b.setAttribute('aria-disabled',String(done||bot||Boolean(squares[i])));});
+}
+function move(i){
+  if(done||squares[i])return;
+  if(last>=0)cells[last].classList.remove('last');
+  const s=turn; squares[i]=s;last=i;played++;
+  cells[i].dataset.stone=s;cells[i].classList.add('last');
+  const win=winning(i,s);
+  if(win.length||played===N*N){
+    done=true;const k=win.length?(s===1?'one':'two'):'draw';
+    win.forEach(j=>cells[j].classList.add('win'));$('status').textContent=resultName(k,mode)+'!';save(k);
+  }else turn=3-s;
+  state();
+}
+function botPick(){
+  const weights=[0,1,12,75,620];let best=-Infinity,pick=112;
+  for(let i=0;i<N*N;i++){
+    if(squares[i])continue;
+    if(winning(i,2).length)return i;
+    let score=14-Math.abs(Math.floor(i/N)-7)-Math.abs(i%N-7);
+    if(winning(i,1).length)score+=10000;
+    for(const [dr,dc] of lanes)for(const s of [1,2]){
+      const {chain,ends}=run(i,s,dr,dc);
+      if(ends)score+=weights[Math.min(chain.length,4)]*(ends===2?2.7:1)*(s===2?1.12:1);
+    }
+    if(score>best){pick=i;best=score;}
+  }return pick;
+}
+function play(i){
+  if(done||squares[i]||(mode==='solo'&&turn===2))return;
+  move(i);
+  if(!done&&mode==='solo'&&turn===2)pending=setTimeout(()=>{pending=0;move(botPick());},250);
+}
+function focusCell(i){cells[focusAt].tabIndex=-1;focusAt=i;cells[i].tabIndex=0;cells[i].focus();}
+for(let r=0;r<N;r++){
+  const row=document.createElement('div');row.className='boardrow';row.setAttribute('role','row');
+  for(let c=0;c<N;c++){
+    const i=r*N+c,b=document.createElement('button');b.type='button';b.className='cell';b.setAttribute('role','gridcell');b.tabIndex=i===focusAt?0:-1;
+    if([3,7,11].includes(r)&&[3,7,11].includes(c))b.classList.add('star');
+    b.addEventListener('click',()=>{focusCell(i);play(i);});
+    b.addEventListener('keydown',e=>{
+      const d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(!d)return;
+      e.preventDefault();if(inside(r+d[0],c+d[1]))focusCell((r+d[0])*N+c+d[1]);
+    });cells.push(b);row.append(b);
+  }board.append(row);
+}
+function newGame(next=mode){
+  if(played&&!done&&!confirm('진행 중인 판은 전적에 남지 않아요. 새로 시작할까요?'))return;
+  clearTimeout(pending);pending=0;mode=next;turn=1;played=0;done=false;last=-1;squares=Array(N*N).fill(0);
+  cells.forEach(b=>{delete b.dataset.stone;b.classList.remove('last','win');});
+  cells[focusAt].tabIndex=-1;focusAt=112;cells[focusAt].tabIndex=0;
+  modes.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+  updateRecords();state();
+}
+$('restart').addEventListener('click',()=>newGame());
+modes.forEach(b=>b.addEventListener('click',()=>{if(b.dataset.mode!==mode)newGame(b.dataset.mode);}));
+newGame();
+})();
+</script>
+</html>
