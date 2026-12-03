@@ -47,21 +47,32 @@ button{font:inherit;cursor:pointer}.action{border:1px solid var(--edge);backgrou
 <script>
 (() => {
 'use strict';
-const N=15, K='kkoomi.omok.records.v1', lanes=[[1,0],[0,1],[1,1],[1,-1]];
+const N=15, K='kkoomi.omok.records.v1', matchPrefix=K+'.match.', lanes=[[1,0],[0,1],[1,1],[1,-1]];
 const $=id=>document.getElementById(id), board=$('board'), modes=[...document.querySelectorAll('.mode')];
 const blank=()=>({solo:{one:0,two:0,draw:0,log:[]},duo:{one:0,two:0,draw:0,log:[]}});
-let db=blank(), canSave=true;
+let db=blank(), canSave=true, matchId=0;
 const note='전적을 저장할 수 없는 브라우저예요. 이 페이지를 닫으면 기록이 사라져요.';
-try {
-  const raw=localStorage.getItem(K);
-  if(raw) {
-    const saved=JSON.parse(raw);
-    for(const m of ['solo','duo']){
-      for(const k of ['one','two','draw']) if(Number.isSafeInteger(saved?.[m]?.[k])&&saved[m][k]>=0) db[m][k]=saved[m][k];
-      if(Array.isArray(saved?.[m]?.log)) db[m].log=saved[m].log.filter(x=>x&&['one','two','draw'].includes(x.result)&&Number.isFinite(x.at)&&!Number.isNaN(new Date(x.at).getTime())).slice(0,5);
-    }
+const isResult=k=>['one','two','draw'].includes(k);
+const validTime=at=>Number.isFinite(at)&&!Number.isNaN(new Date(at).getTime());
+function parse(v){try{return JSON.parse(v);}catch{return null;}}
+function readRecords(){
+  const next=blank(), legacy=parse(localStorage.getItem(K));
+  for(const m of ['solo','duo']){
+    for(const k of ['one','two','draw']) if(Number.isSafeInteger(legacy?.[m]?.[k])&&legacy[m][k]>=0) next[m][k]=legacy[m][k];
+    if(Array.isArray(legacy?.[m]?.log)) next[m].log=legacy[m].log.filter(x=>x&&isResult(x.result)&&validTime(x.at));
   }
-} catch(e){if(!(e instanceof SyntaxError)) canSave=false;}
+  // Each completed match has its own key; tabs never replace one another's totals.
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(!key?.startsWith(matchPrefix))continue;
+    const m=parse(localStorage.getItem(key));
+    if(!m||!['solo','duo'].includes(m.mode)||!isResult(m.result)||!validTime(m.at))continue;
+    next[m.mode][m.result]++;next[m.mode].log.push(m);
+  }
+  for(const m of ['solo','duo']) next[m].log=next[m].log.sort((a,b)=>b.at-a.at).slice(0,5);
+  return next;
+}
+try{db=readRecords();}catch{canSave=false;}
 if(!canSave) $('storage-note').textContent=note;
 let squares=[], cells=[], mode='solo', turn=1, played=0, done=false, pending=0, last=-1, focusAt=112;
 const color=s=>s===1?'흑':'백';
@@ -89,10 +100,19 @@ function updateRecords(){
   }));
 }
 function save(k){
-  const a=db[mode]; a[k]++;a.log.unshift({result:k,at:Date.now()});a.log=a.log.slice(0,5);
-  if(canSave) try{localStorage.setItem(K,JSON.stringify(db));}catch{canSave=false;$('storage-note').textContent=note;}
+  const match={mode,result:k,at:Date.now()};
+  const a=db[mode]; a[k]++;a.log.unshift(match);a.log=a.log.slice(0,5);
+  if(canSave) try{
+    const id=globalThis.crypto?.randomUUID?.()||match.at+'-'+Math.random().toString(36).slice(2)+'-'+(++matchId);
+    localStorage.setItem(matchPrefix+id,JSON.stringify(match));
+    db=readRecords();
+  }catch{canSave=false;$('storage-note').textContent=note;}
   updateRecords();
 }
+window.addEventListener('storage',e=>{
+  if(!canSave||(e.key!==null&&e.key!==K&&!e.key.startsWith(matchPrefix)))return;
+  try{db=readRecords();updateRecords();}catch{canSave=false;$('storage-note').textContent=note;}
+});
 function state(){
   const bot=mode==='solo'&&turn===2;
   if(!done) $('status').textContent=bot?'○ 컴퓨터가 생각 중…':(turn===1?'● ':'○ ')+(mode==='solo'?'내 차례 (흑)':color(turn)+' 차례');
