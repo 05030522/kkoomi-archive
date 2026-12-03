@@ -23,7 +23,7 @@ button{font:inherit;cursor:pointer}.action{border:1px solid var(--edge);backgrou
 .cell[data-stone]::after{content:"";width:82%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 25%,#59605c,#161a1a 68%);box-shadow:0 2px 3px #42281188;z-index:1}
 .cell[data-stone="2"]::after{background:radial-gradient(circle at 35% 26%,#fff,#dfdace 74%)}.cell.last::before{content:"";width:22%;aspect-ratio:1;position:absolute;border-radius:50%;z-index:2;background:#f19458}
 .cell.win::after{outline:2px solid #aa381e;outline-offset:-2px}.hint{font-size:.78rem;margin-top:9px}.score{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;text-align:center}.score div{background:#0c1b1a;border-radius:12px;padding:8px 2px;font-size:.72rem;color:var(--muted)}.score strong{font-size:1.3rem;display:block;color:var(--gold)}ol{padding-left:22px;margin-bottom:0;font-size:.85rem;line-height:1.7}time{color:var(--muted);font-size:.75rem}.records-note{font-size:.77rem;margin:12px 0}.side{display:grid;gap:12px}
-[hidden]{display:none!important}#online-panel{margin:12px 0;padding:10px 12px;background:#0b1b19;border:1px solid var(--edge);border-radius:12px}#online-panel .switch{margin-block:8px}#invite-url{width:100%;min-width:0;border:1px solid var(--edge);border-radius:8px;background:#152925;color:#f9f5e7;padding:8px;font:inherit;font-size:.84rem}#room-status{font-size:.87rem}.action:disabled{cursor:default;opacity:.55}
+[hidden]{display:none!important}#online-panel{margin:12px 0;padding:10px 12px;background:#0b1b19;border:1px solid var(--edge);border-radius:12px}#online-panel .switch{margin-block:8px}#invite-url,#link-out{width:100%;min-width:0;border:1px solid var(--edge);border-radius:8px;background:#152925;color:#f9f5e7;padding:8px;font:inherit;font-size:.84rem}#room-status{font-size:.87rem}.action:disabled{cursor:default;opacity:.55}
 @media(max-width:700px){.layout{grid-template-columns:1fr}.intro{margin-bottom:16px}.card{padding:12px}header{padding:16px 0}.side{grid-template-columns:1fr}}@media(min-width:490px) and (max-width:700px){.side{grid-template-columns:1fr 1fr}}
 </style>
 <header><a href="./#album">← KKOOMI ARCHIVE</a></header>
@@ -32,13 +32,18 @@ button{font:inherit;cursor:pointer}.action{border:1px solid var(--edge);backgrou
 <div class="layout">
 <section class="card" aria-label="오목 게임">
 <div class="row"><div class="switch" role="group" aria-label="대전 방식">
-<button class="action mode" data-mode="solo" aria-pressed="true">혼자 두기</button><button class="action mode" data-mode="duo" aria-pressed="false">한 기기 2인</button><button class="action mode" data-mode="online" aria-pressed="false">온라인 대전</button></div>
+<button class="action mode" data-mode="solo" aria-pressed="true">혼자 두기</button><button class="action mode" data-mode="duo" aria-pressed="false">한 기기 2인</button><button class="action mode" data-mode="online" aria-pressed="false">실시간 대전</button><button class="action mode" data-mode="link" aria-pressed="false">링크로 한 수씩</button></div>
 <button class="action" id="restart">새 판</button></div>
 <div id="online-panel" hidden>
 <p id="room-status" role="status"></p>
 <div class="switch"><button class="action" id="make-room">초대방 만들기</button><button class="action" id="join-room" hidden>이 방에 참가</button><button class="action" id="leave-room" hidden>방 나가기</button></div>
 <div id="share-room" hidden><input id="invite-url" aria-label="친구에게 보낼 초대 링크" readonly><div class="switch"><button class="action" id="copy-invite">초대 링크 복사</button></div></div>
 <p class="hint">링크를 친구에게 보내고 두 사람 모두 이 화면을 열어두세요. 새로고침하거나 닫으면 진행 중인 판은 끝나요.</p></div>
+<div id="link-panel" hidden>
+<p class="hint">한 수를 둔 뒤 생성된 링크를 카톡으로 보내세요. 상대가 열면 같은 판에서 다음 수를 둘 수 있어요. 동시에 접속할 필요 없어요.</p>
+<div class="switch"><button id="link-start" class="action">새 링크 대전</button><button id="link-copy" class="action" hidden>다음 수 링크 복사</button></div>
+<input id="link-out" aria-label="상대에게 보낼 다음 수 링크" readonly hidden>
+<p id="link-info" class="hint" role="status"></p></div>
 <p id="status" role="status" aria-live="polite">● 내 차례 (흑)</p>
 <div id="board" role="grid" aria-rowcount="15" aria-colcount="15" aria-label="15×15 오목판" aria-describedby="rule"></div>
 <p class="hint" id="rule">교차점을 눌러 돌을 놓아요. 흑부터 시작하고, 가로·세로·대각선으로 5개 이상 연결하면 이겨요. 금수는 없어요.</p>
@@ -55,7 +60,7 @@ button{font:inherit;cursor:pointer}.action{border:1px solid var(--edge);backgrou
 'use strict';
 const N=15, K='kkoomi.omok.records.v1', matchPrefix=K+'.match.', lanes=[[1,0],[0,1],[1,1],[1,-1]];
 const $=id=>document.getElementById(id), board=$('board'), modes=[...document.querySelectorAll('.mode')];
-const modeList=['solo','duo','online'];
+const modeList=['solo','duo','online','link'];
 const blank=()=>Object.fromEntries(modeList.map(m=>[m,{one:0,two:0,draw:0,log:[]}]));
 let db=blank(), canSave=true, matchId=0;
 const note='전적을 저장할 수 없는 브라우저예요. 이 페이지를 닫으면 기록이 사라져요.';
@@ -84,7 +89,7 @@ if(!canSave) $('storage-note').textContent=note;
 let squares=[], cells=[], mode='solo', turn=1, played=0, done=false, pending=0, last=-1, focusAt=112;
 const color=s=>s===1?'흑':'백';
 const inside=(r,c)=>r>=0&&c>=0&&r<N&&c<N;
-const resultName=(k,m)=>k==='draw'?'무승부':m==='solo'?(k==='one'?'내 승리':'컴퓨터 승리'):m==='online'?(k==='one'?'내 승리':'상대 승리'):(k==='one'?'흑 승리':'백 승리');
+const resultName=(k,m)=>k==='draw'?'무승부':m==='solo'?(k==='one'?'내 승리':'컴퓨터 승리'):(m==='online'||m==='link')?(k==='one'?'내 승리':'상대 승리'):(k==='one'?'흑 승리':'백 승리');
 function run(i,s,dr,dc) {
   const r=Math.floor(i/N),c=i%N, chain=[i];let ends=0;
   for(const sign of [-1,1]){
@@ -96,7 +101,7 @@ function run(i,s,dr,dc) {
 }
 function winning(i,s){return [...new Set(lanes.flatMap(([dr,dc])=>{const line=run(i,s,dr,dc).chain;return line.length>=5?line:[]}))];}
 function updateRecords(){
-  const a=db[mode]; $('record-title').textContent=({solo:'혼자 두기 전적',duo:'한 기기 2인 전적',online:'온라인 전적'})[mode];
+  const a=db[mode]; $('record-title').textContent=({solo:'혼자 두기 전적',duo:'한 기기 2인 전적',online:'실시간 대전 전적',link:'링크 대전 전적'})[mode];
   $('one-label').textContent=mode==='duo'?'흑 승':'승';$('two-label').textContent=mode==='duo'?'백 승':'패';
   for(const key of ['one','two','draw']) $(key).textContent=a[key];
   $('empty').hidden=a.log.length>0;
@@ -106,11 +111,12 @@ function updateRecords(){
     li.append(resultName(x.result,mode)+' · ',time);return li;
   }));
 }
-function save(k){
+function save(k,matchKey){
+  if(matchKey&&canSave)try{if(localStorage.getItem(matchPrefix+matchKey)){db=readRecords();updateRecords();return;}}catch{}
   const match={mode,result:k,at:Date.now()};
   const a=db[mode]; a[k]++;a.log.unshift(match);a.log=a.log.slice(0,5);
   if(canSave) try{
-    const id=globalThis.crypto?.randomUUID?.()||match.at+'-'+Math.random().toString(36).slice(2)+'-'+(++matchId);
+    const id=matchKey||globalThis.crypto?.randomUUID?.()||match.at+'-'+Math.random().toString(36).slice(2)+'-'+(++matchId);
     localStorage.setItem(matchPrefix+id,JSON.stringify(match));
     db=readRecords();
   }catch{canSave=false;$('storage-note').textContent=note;}
@@ -122,22 +128,24 @@ window.addEventListener('storage',e=>{
 });
 function state(){
   const bot=mode==='solo'&&turn===2;
-  const online=mode==='online', locked=online&&(!room.ready||turn!==room.side);
-  $('restart').disabled=online&&(!room.ready||room.side!==1||!done);
+  const online=mode==='online', linked=mode==='link', locked=(online&&(!room.ready||turn!==room.side))||(linked&&(!pass.id||pass.sent||turn!==pass.side));
+  $('restart').disabled=online&&(!room.ready||room.side!==1||!done);$('restart').hidden=linked;
   if(online&&!done){
     $('status').textContent=!room.ready?'온라인 오목 대기 중':(turn===1?'● ':'○ ')+(turn===room.side?'내 차례':'상대 차례')+' ('+color(turn)+')';
+  }else if(linked&&!done){
+    $('status').textContent=!pass.id?'새 링크 대전을 시작하세요':pass.sent?'상대에게 링크를 보낼 차례':'내 차례 ('+color(pass.side)+')';
   }else if(!done) $('status').textContent=bot?'○ 컴퓨터가 생각 중…':(turn===1?'● ':'○ ')+(mode==='solo'?'내 차례 (흑)':color(turn)+' 차례');
   cells.forEach((b,i)=>{b.setAttribute('aria-label',(Math.floor(i/N)+1)+'행 '+(i%N+1)+'열, '+(squares[i]?color(squares[i]):'빈 교차점'));b.setAttribute('aria-disabled',String(done||bot||locked||Boolean(squares[i])));});
 }
 function move(i){
   if(done||squares[i])return;
   if(last>=0)cells[last].classList.remove('last');
-  const s=turn; squares[i]=s;last=i;played++;
+  const s=turn; squares[i]=s;last=i;played++;if(mode==='link'&&!pass.replay)pass.moves.push(i);
   cells[i].dataset.stone=s;cells[i].classList.add('last');
   const win=winning(i,s);
   if(win.length||played===N*N){
-    done=true;const k=win.length?(s===(mode==='online'?room.side:1)?'one':'two'):'draw';
-    win.forEach(j=>cells[j].classList.add('win'));$('status').textContent=resultName(k,mode)+'!';save(k);
+    done=true;const k=win.length?(s===(mode==='online'?room.side:mode==='link'?pass.side:1)?'one':'two'):'draw';
+    win.forEach(j=>cells[j].classList.add('win'));$('status').textContent=resultName(k,mode)+'!';if(mode!=='link'||!pass.replay)save(k,mode==='link'?'link-'+pass.id+'-'+pass.side:undefined);
   }else turn=3-s;
   state();
 }
@@ -157,6 +165,10 @@ function botPick(){
 }
 function play(i){
   if(done||squares[i]||(mode==='solo'&&turn===2))return;
+  if(mode==='link'){
+    if(!pass.id||pass.sent||turn!==pass.side)return;
+    pass.sent=true;move(i);showPassLink();return;
+  }
   if(mode==='online'){
     if(room.ready&&turn===room.side&&sendOnline({type:'move',i,ply:played}))move(i);
     return;
@@ -187,10 +199,53 @@ function newGame(next=mode,force=false){
 }
 const inviteId=location.hash.match(/^#room=(kkoomi-[a-f0-9]{32})$/)?.[1]||'';
 const room={peer:null,conn:null,side:0,ready:false,epoch:0,timer:0};
+const incomingTurn=location.hash.match(/^#turn=([a-f0-9]{32})\.([a-f0-9]{2,450})$/);
+const pass={id:'',side:1,moves:[],sent:false,replay:false};
+function passInfo(t){$('link-info').textContent=t;}
+function resetPass(){
+  Object.assign(pass,{id:'',side:1,moves:[],sent:false,replay:false});
+  $('link-out').hidden=$('link-copy').hidden=true;passInfo('');
+}
+function showPassLink(){
+  const url=new URL(location.href);
+  url.hash='turn='+pass.id+'.'+pass.moves.map(i=>i.toString(16).padStart(2,'0')).join('');
+  $('link-out').value=url.href;$('link-out').hidden=$('link-copy').hidden=false;
+  $('link-copy').textContent=done?'결과 링크 복사':'다음 수 링크 복사';
+  passInfo(done?'상대에게도 결과 링크를 보내면 전적에 반영돼요.':'다음 수 링크를 복사해 상대에게 보내세요.');
+}
+function loadPass(){
+  resetPass();
+  const bits=incomingTurn?.[2], moves=bits?.length%2===0?bits.match(/../g)?.map(x=>parseInt(x,16)):null;
+  if(!moves||new Set(moves).size!==moves.length||moves.some(i=>i>=N*N)){
+    newGame('link',true);passInfo('링크가 올바르지 않아요. 상대에게 다시 받아 주세요.');return;
+  }
+  Object.assign(pass,{id:incomingTurn[1],side:1+moves.length%2,moves,replay:true});
+  newGame('link',true);
+  for(const i of moves){
+    if(done){resetPass();newGame('link',true);passInfo('이미 끝난 판의 추가 수는 사용할 수 없어요.');return;}
+    move(i);
+  }
+  pass.replay=false;
+  if(done){
+    const winner=winning(last,turn).length?turn:0;
+    const result=!winner?'draw':winner===pass.side?'one':'two';
+    save(result,'link-'+pass.id+'-'+pass.side);
+    passInfo('경기 결과를 전적에 반영했어요.');
+  }else passInfo('상대가 둔 수를 불러왔어요. 이제 한 수 놓아보세요.');
+}
+$('link-start').addEventListener('click',()=>{
+  if(!newGame('link'))return;
+  resetPass();pass.id=window.crypto.randomUUID().replaceAll('-','');state();
+  passInfo('흑으로 첫 수를 놓으면 친구에게 보낼 링크가 생겨요.');
+});
+$('link-copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('link-out').value);passInfo('링크를 복사했어요. 상대에게 보내세요.');}
+  catch{$('link-out').focus();$('link-out').select();passInfo('링크를 선택했어요. 직접 복사해 주세요.');}
+});
 let libPromise;
 function roomStatus(text){$('room-status').textContent=text;}
 function onlineUI(){
-  $('online-panel').hidden=mode!=='online';
+  $('online-panel').hidden=mode!=='online';$('link-panel').hidden=mode!=='link';
   $('make-room').hidden=!!room.peer;
   $('join-room').hidden=!inviteId||!!room.peer;
   $('leave-room').hidden=!room.peer;
@@ -229,7 +284,11 @@ function bind(conn,epoch){
   room.conn=conn;
   const current=()=>room.epoch===epoch&&room.conn===conn;
   const failed=()=>{if(current())closeRoom('연결이 끊겼어요. 새 초대방에서 다시 시작해 주세요.');};
-  const opened=()=>{if(current()&&room.side===2)sendOnline({type:'hello'});};
+  let greeted=false;
+  const opened=()=>{if(greeted||room.side!==2)return;greeted=true;
+    const hello=()=>{if(current()&&!room.ready){sendOnline({type:'hello'});setTimeout(hello,900);}};
+    hello();
+  };
   conn.on('data',msg=>{
     if(!current()||!msg||msg.v!==1)return;
     if(!room.ready){
@@ -237,6 +296,7 @@ function bind(conn,epoch){
       if(room.side===2&&msg.type==='welcome')activate();
       return;
     }
+    if(room.side===1&&msg.type==='hello'){sendOnline({type:'welcome'});return;}
     if(msg.type==='move'&&!done&&turn!==room.side&&msg.ply===played&&Number.isInteger(msg.i)&&msg.i>=0&&msg.i<N*N&&!squares[msg.i])move(msg.i);
     if(msg.type==='again'&&room.side===2&&done&&msg.ply===played)activate();
   });
@@ -256,7 +316,7 @@ async function startRoom(side){
     const peer=room.peer=side===1?new Peer(id,opts):new Peer(opts);
     onlineUI();
     const current=()=>room.epoch===epoch&&room.peer===peer;
-    const timeout=()=>closeRoom('상대와 연결되지 않았어요. 초대방과 인터넷 연결을 확인하고 다시 시도해 주세요.');
+    const timeout=()=>closeRoom('실시간으로 연결되지 않았어요. 다른 네트워크를 쓰거나 ‘링크로 한 수씩’에서 계속할 수 있어요.');
     room.timer=setTimeout(()=>{if(current()&&!room.ready)timeout();},24000);
     peer.on('error',err=>{
       if(!current())return;
@@ -298,9 +358,10 @@ modes.forEach(b=>b.addEventListener('click',()=>{
   const next=b.dataset.mode;
   if(next===mode||!newGame(next))return;
   closeRoom();onlineUI();
+  if(next==='link'){if(incomingTurn)loadPass();else{resetPass();state();}}
   if(next==='online')roomStatus(inviteId?'친구가 보낸 방에 참가할 수 있어요.':'초대방을 만들어 친구와 실시간으로 두세요.');
 }));
-newGame(inviteId?'online':'solo',true);onlineUI();
+if(incomingTurn)loadPass();else newGame(inviteId?'online':'solo',true);onlineUI();
 if(inviteId)roomStatus('친구가 보낸 방에 참가할 수 있어요.');
 })();
 </script>
